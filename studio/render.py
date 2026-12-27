@@ -4,6 +4,7 @@
   blender -b --python studio/render.py -- frames             # every frame of every shot
   blender -b --python studio/render.py -- frames s01 s08     # only some shots (name prefix)
 Options: --scale 50 (percent, for drafts)  --samples 16  --frame N (stills)  --step N (frames)
+         --resume (frames: skip the ones already rendered)
 """
 import argparse
 import os
@@ -83,6 +84,7 @@ def main():
     p.add_argument("--samples", type=int, default=16)
     p.add_argument("--frame", type=int)
     p.add_argument("--step", type=int, default=1)
+    p.add_argument("--resume", action="store_true", help="keep frames that already exist")
     p.add_argument("--out", default=os.path.join(HERE, "out"))
     a = p.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["--help"])
     names = [n for n in SHOTS if not a.shots or any(n.startswith(x) for x in a.shots)]
@@ -101,6 +103,8 @@ def main():
                 bpy.ops.render.render(write_still=True)
             else:
                 s.frame_step = a.step
+                # placeholders let several processes share one shot
+                s.render.use_overwrite, s.render.use_placeholder = not a.resume, a.resume
                 s.render.filepath = os.path.join(out, "frames", n, "")
                 bpy.ops.render.render(animation=True)
             print(f"SHOT {n} done in {time.time() - t:.1f}s", flush=True)
